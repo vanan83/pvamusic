@@ -296,7 +296,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:22px 0 4px;l
 </script>
 <script>
 'use strict';
-const APP_VERSION = '2026.11.28.3';
+const APP_VERSION = '2026.11.28.4';
 // Khoá Google Drive API cài sẵn (giới hạn theo trang vanan83.github.io — để công khai được).
 const BUILTIN_KEY = 'AIzaSyCNAwXlmapNaATgzTXJzzj0CH9LROHRuKY';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus|wma|aif|aiff|alac|mp4a)$/i;
@@ -760,16 +760,19 @@ function renderUpload(){
   $('upSend').lastChild.textContent = left ? 'Gửi ' + left + ' bài' : 'Gửi nhạc';
 }
 function readB64(file){ return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(file); }); }
-function postUp(body, onProg){
-  return new Promise((ok, no) => {
-    const x = new XMLHttpRequest(); x.open('POST', UPLOAD_URL);
-    x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');   // tránh preflight CORS với Apps Script
-    x.upload.onprogress = e => { if (e.lengthComputable && onProg) onProg(e.loaded / e.total); };
-    x.onload = () => { try { ok(JSON.parse(x.responseText)); } catch(e) { no(new Error('Máy chủ trả lời không hợp lệ (' + x.status + ')')); } };
-    x.onerror = () => no(new Error('Mất kết nối'));
-    x.timeout = 300000; x.ontimeout = () => no(new Error('Quá thời gian chờ'));
-    x.send(JSON.stringify(body));
-  });
+// Gửi bằng fetch "đơn giản" (text/plain, không header lạ, không theo dõi upload) để trình duyệt
+// KHÔNG gửi preflight OPTIONS — Apps Script không trả lời OPTIONS nên mọi yêu cầu có preflight đều bị chặn.
+// (Gắn xhr.upload.onprogress cũng gây preflight → lỗi "Mất kết nối" ở bản 2026.11.28.3.)
+async function postUp(body, onTick){
+  const t0 = Date.now(), tick = setInterval(() => onTick && onTick(Math.round((Date.now() - t0) / 1000)), 1000);
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 300000);
+  try {
+    const r = await fetch(UPLOAD_URL, {method: 'POST', body: JSON.stringify(body), redirect: 'follow', signal: ctl.signal,
+      headers: {'Content-Type': 'text/plain;charset=utf-8'}});
+    const txt = await r.text();
+    try { return JSON.parse(txt); } catch(e) { throw new Error('Máy chủ trả lời không hợp lệ (' + r.status + ')'); }
+  } catch(e) { throw new Error(e.name === 'AbortError' ? 'Quá thời gian chờ' : (e.message === 'Failed to fetch' || e.message === 'Load failed') ? 'Không kết nối được máy chủ gửi nhạc' : e.message); }
+  finally { clearInterval(tick); clearTimeout(to); }
 }
 async function sendUploads(){
   const code = $('upCode').value.trim();
@@ -781,11 +784,11 @@ async function sendUploads(){
   try {
     for (const u of todo) {
       if (u.file.size > UP_MAX) { u.st = 'err'; u.msg = 'Lớn hơn 30 MB — không gửi được'; renderUpload(); continue; }
-      u.st = ''; u.msg = 'Đang đọc tệp…'; renderUpload();
+      u.st = ''; u.msg = 'Đang gửi ' + mb(u.file.size) + '…'; renderUpload();
       try {
         const data = await readB64(u.file);
         const r = await postUp({code, folderId: upFolder, name: u.file.name, mime: u.file.type, data},
-          p => { u.msg = p < 1 ? 'Đang gửi ' + Math.round(p * 100) + '%' : 'Đang lưu vào Drive…'; renderUpload(); });
+          sec => { u.msg = 'Đang gửi ' + mb(u.file.size) + '… ' + sec + ' giây'; renderUpload(); });
         if (r.ok) { u.st = 'ok'; u.msg = 'Đã gửi vào ' + (r.folder || 'Drive') + ' ✓'; okN++; localStorage.setItem('pvam_code', code); }
         else { u.st = 'err'; u.msg = r.loi || 'Không gửi được';
           if (r.saiMa) { localStorage.removeItem('pvam_code'); renderUpload(); toast(u.msg); break; } }
