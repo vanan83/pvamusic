@@ -30,6 +30,11 @@ header .logo{color:var(--accent2)}
 .search{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:14px;padding:0 14px;height:46px;color:var(--muted)}
 .search input{flex:1;background:none;border:0;outline:0;height:100%;font-size:16px;color:var(--ink)}
 .search input::placeholder{color:var(--muted)}
+.scope{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 0;scrollbar-width:none}
+.scope::-webkit-scrollbar{display:none}
+.scope button{white-space:nowrap;padding:8px 14px;border-radius:999px;background:var(--panel2);color:var(--ink);font-size:14.5px;display:inline-flex;gap:6px;align-items:center}
+.scope button svg{width:16px;height:16px}
+.scope button.on{background:var(--accent);color:#fff;font-weight:600}
 nav{display:flex;gap:18px;overflow-x:auto;padding:14px 2px 10px;scrollbar-width:none}
 nav::-webkit-scrollbar{display:none}
 nav button{font-size:16px;white-space:nowrap;color:var(--ink);opacity:.85;padding:4px 0;border-bottom:2px solid transparent}
@@ -130,6 +135,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:22px 0 4px;l
     <button class="iconbtn" id="btnSettings" aria-label="Cài đặt"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </header>
   <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="q" type="search" placeholder="Tìm tên bài hát, ca sĩ…" autocomplete="off"></label>
+  <div class="scope" id="scope"></div>
   <nav id="tabs"></nav>
   <div id="view"></div>
   <footer>Tác giả: Phạm Văn An · Điện thoại: 0848.355.888<br>Phiên bản: <span id="ver"></span></footer>
@@ -172,6 +178,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:22px 0 4px;l
 <section class="sheet" id="settings" aria-label="Cài đặt">
   <div class="top"><button class="iconbtn" id="setClose" aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><b>Cài đặt</b><span style="width:40px"></span></div>
   <div class="wrap">
+    <div class="card" id="scopeCard"><h3>Thư mục đang nghe</h3><p>Chọn thư mục của bạn — app chỉ hiện nhạc trong thư mục đó (nhớ trên máy này).</p><div id="scopePick"></div></div>
     <div class="card"><h3>Thư mục nhạc trên Google Drive</h3>
       <p>Trên Drive: chuột phải thư mục → Chia sẻ → "Bất kỳ ai có đường liên kết" → Sao chép đường liên kết, rồi dán vào đây. Thư mục con tự thành playlist.</p>
       <div id="folderList"></div>
@@ -266,7 +273,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:22px 0 4px;l
 </script>
 <script>
 'use strict';
-const APP_VERSION = '2026.11.28.1';
+const APP_VERSION = '2026.11.28.2';
 // Khoá Google Drive API cài sẵn (giới hạn theo trang vanan83.github.io — để công khai được).
 const BUILTIN_KEY = 'AIzaSyCNAwXlmapNaATgzTXJzzj0CH9LROHRuKY';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus|wma|aif|aiff|alac|mp4a)$/i;
@@ -351,14 +358,14 @@ async function listChildren(fid){
   } while (pageToken);
   return out;
 }
-async function scanFolder(fid, name, depth, acc){
+async function scanFolder(fid, name, depth, acc, parent){
   const kids = await listChildren(fid);
-  const here = {id: fid, name, count: 0};
+  const here = {id: fid, name, count: 0, parent: parent || ''};
   acc.folders.push(here);
   for (const f of kids) {
     let id = f.id, mime = f.mimeType;
     if (mime === 'application/vnd.google-apps.shortcut' && f.shortcutDetails) { id = f.shortcutDetails.targetId; mime = f.shortcutDetails.targetMimeType; }
-    if (mime === 'application/vnd.google-apps.folder') { if (depth < 4) await scanFolder(id, f.name, depth + 1, acc); continue; }
+    if (mime === 'application/vnd.google-apps.folder') { if (depth < 4) await scanFolder(id, f.name, depth + 1, acc, fid); continue; }
     if (!(/^audio\//.test(mime || '') || AUDIO_EXT.test(f.name))) continue;
     const p = parseName(f.name);
     acc.tracks.push({id, name: f.name, title: p.title, artist: p.artist, folder: fid, folderName: name, size: +f.size || 0});
@@ -377,7 +384,7 @@ async function refreshLibrary(silent){
     }
     const seen = new Set(); acc.tracks = acc.tracks.filter(t => !seen.has(t.id) && seen.add(t.id));
     acc.tracks.sort((a, b) => a.title.localeCompare(b.title, 'vi'));
-    if (acc.tracks.length || !errs.length) { LIB = {tracks: acc.tracks, folders: acc.folders.filter(f => f.count), at: Date.now()}; saveLib(); indexLib(); save(); }
+    if (acc.tracks.length || !errs.length) { LIB = {tracks: acc.tracks, folders: acc.folders, at: Date.now()}; saveLib(); indexLib(); save(); }
     return errs;
   })();
   const errs = silent ? await run : await pvaWrap(run);
@@ -529,6 +536,36 @@ function setSleep(min){
 $('pSleep').onclick = () => { sleepIdx = (sleepIdx + 1) % SLEEP_OPTS.length; setSleep(SLEEP_OPTS[sleepIdx]); };
 
 /* ---------- giao diện danh sách ---------- */
+/* ---------- chọn thư mục (mỗi người một thư mục con) ---------- */
+// Nút chọn = các thư mục con ngay dưới thư mục gốc (+ chính các thư mục gốc nếu có nhiều).
+// Chọn một lần, lưu trong máy (S.scope); danh sách chỉ hiện nhạc trong thư mục đó và thư mục con của nó.
+function subtree(fid){ const out = new Set([fid]); let grew = true;
+  while (grew) { grew = false; for (const f of LIB.folders) if (f.parent && out.has(f.parent) && !out.has(f.id)) { out.add(f.id); grew = true; } } return out; }
+function songCount(fid){ const st = subtree(fid); return LIB.tracks.filter(t => st.has(t.folder)).length; }
+function scopeChoices(){
+  const roots = new Set(S.folders.map(f => f.id));
+  const kids = LIB.folders.filter(f => roots.has(f.parent));
+  const list = (S.folders.length > 1 ? LIB.folders.filter(f => roots.has(f.id)) : []).concat(kids);
+  return list.map(f => ({id: f.id, name: f.name, n: songCount(f.id)})).filter(f => f.n);
+}
+let scopeSet = null;
+function inScope(id){ if (!S.scope) return true; const t = byId.get(id); return !!t && scopeSet.has(t.folder); }
+function scopeIds(ids){ return S.scope ? ids.filter(inScope) : ids; }
+function renderScope(){
+  const ch = scopeChoices();
+  if (S.scope && !ch.some(c => c.id === S.scope)) S.scope = '';       // thư mục đã bị xoá/đổi
+  scopeSet = S.scope ? subtree(S.scope) : null;
+  $('scope').innerHTML = ch.length ? ['<button data-scope="" class="' + (S.scope ? '' : 'on') + '">Tất cả</button>']
+    .concat(ch.map(c => '<button data-scope="' + c.id + '" class="' + (S.scope === c.id ? 'on' : '') + '">' + IC.folder + esc(c.name) + '</button>')).join('') : '';
+  $('scope').classList.toggle('hide', !ch.length);
+}
+function renderScopePick(){
+  const ch = scopeChoices();
+  $('scopeCard').classList.toggle('hide', !ch.length);
+  $('scopePick').innerHTML = [{id: '', name: 'Tất cả thư mục', n: LIB.tracks.length}].concat(ch).map(c =>
+    '<button class="frow" style="width:100%;text-align:left" data-scope="' + c.id + '"><span style="color:' + (S.scope === c.id ? 'var(--accent2)' : 'var(--muted)') + '">'
+    + (S.scope === c.id ? IC.check : IC.folder) + '</span><div class="meta"><div' + (S.scope === c.id ? ' style="color:var(--accent2);font-weight:600"' : '') + '>' + esc(c.name) + '</div><div class="s">' + c.n + ' bài</div></div></button>').join('');
+}
 const TABS = [['home','Trang chủ'],['fav','Yêu thích'],['pl','Playlist'],['hist','Lịch sử'],['off','Đã tải']];
 let tab = 'home', openPl = null;
 function rowHtml(t, ctx){
@@ -546,6 +583,7 @@ function filterQ(ids){
 let lastVisible = [];
 function visibleIds(){ return lastVisible; }
 function render(){
+  renderScope();
   $('tabs').innerHTML = TABS.map(([k, n]) => '<button data-tab="' + k + '" class="' + (k === tab ? 'on' : '') + '">' + n + '</button>').join('');
   const v = $('view'); let html = '', ids = [];
   const searching = $('q').value.trim();
@@ -554,15 +592,16 @@ function render(){
       + '<div class="empty">Chưa có thư mục nhạc.<br>Bấm ⚙ <b>Cài đặt</b> → dán link thư mục Google Drive chứa nhạc (mp3, m4a…).<br><br><button class="pill" id="goSet">' + IC.plus + 'Thêm thư mục nhạc</button></div>';
     lastVisible = []; return;
   }
-  if (searching) { ids = filterQ(LIB.tracks.map(t => t.id)); html = '<div class="section">Kết quả: ' + ids.length + ' bài</div>'; }
+  if (searching) { ids = filterQ(scopeIds(LIB.tracks.map(t => t.id))); html = '<div class="section">Kết quả: ' + ids.length + ' bài</div>'; }
   else if (tab === 'home') {
-    ids = LIB.tracks.map(t => t.id);
-    html = '<div class="hero"><div class="big">' + IC.note + '</div><div><b>Tất cả bài hát</b><small>' + ids.length + ' bài · ' + LIB.folders.length + ' thư mục</small></div><span class="spacer"></span>'
+    ids = scopeIds(LIB.tracks.map(t => t.id));
+    const sc = S.scope && LIB.folders.find(f => f.id === S.scope);
+    html = '<div class="hero"><div class="big">' + IC.note + '</div><div><b>' + esc(sc ? sc.name : 'Tất cả bài hát') + '</b><small>' + ids.length + ' bài' + (sc ? '' : ' · ' + LIB.folders.filter(f => f.count).length + ' thư mục') + '</small></div><span class="spacer"></span>'
       + (ids.length ? '<button class="pill" id="shufAll">' + IC.shuffle + 'Trộn bài</button>' : '') + '</div>';
     if (!ids.length) html += '<div class="empty">' + (LIB.at ? 'Không thấy bài nhạc nào trong thư mục.' : 'Bấm ⟳ để đọc thư viện từ Drive.') + '</div>';
-  } else if (tab === 'fav') { ids = S.favs.filter(id => byId.has(id)); if (!ids.length) html = '<div class="empty">Bấm ♥ ở bài đang phát hoặc ⋯ → Yêu thích.</div>'; }
-  else if (tab === 'hist') { ids = S.history.filter(id => byId.has(id)); if (!ids.length) html = '<div class="empty">Chưa nghe bài nào.</div>'; }
-  else if (tab === 'off') { ids = LIB.tracks.filter(t => DL.has(t.id)).map(t => t.id); if (!ids.length) html = '<div class="empty">Chưa tải bài nào.<br>Bấm ⋯ → Tải về để nghe khi không có mạng.</div>'; }
+  } else if (tab === 'fav') { ids = scopeIds(S.favs.filter(id => byId.has(id))); if (!ids.length) html = '<div class="empty">Bấm ♥ ở bài đang phát hoặc ⋯ → Yêu thích.</div>'; }
+  else if (tab === 'hist') { ids = scopeIds(S.history.filter(id => byId.has(id))); if (!ids.length) html = '<div class="empty">Chưa nghe bài nào.</div>'; }
+  else if (tab === 'off') { ids = scopeIds(LIB.tracks.filter(t => DL.has(t.id)).map(t => t.id)); if (!ids.length) html = '<div class="empty">Chưa tải bài nào.<br>Bấm ⋯ → Tải về để nghe khi không có mạng.</div>'; }
   else if (tab === 'pl') {
     if (openPl) {
       const p = plFind(openPl); ids = p ? p.ids.filter(id => byId.has(id)) : [];
@@ -572,7 +611,7 @@ function render(){
     } else {
       html = '<div class="section">Playlist của tôi</div>' + S.playlists.map(p => plRow(p.id, p.name, p.ids.filter(id => byId.has(id)).length, IC.list)).join('')
         + '<div class="row" id="plNew"><div class="art">' + IC.plus + '</div><div class="meta"><div class="t">Tạo playlist mới</div></div></div>'
-        + '<div class="section">Thư mục trên Drive</div>' + LIB.folders.map(f => plRow('f:' + f.id, f.name, f.count, IC.folder)).join('');
+        + '<div class="section">Thư mục trên Drive</div>' + LIB.folders.filter(f => f.count && (!S.scope || scopeSet.has(f.id))).map(f => plRow('f:' + f.id, f.name, f.count, IC.folder)).join('');
       v.innerHTML = html; lastVisible = []; return;
     }
   }
@@ -617,6 +656,7 @@ document.addEventListener('click', e => {
   const plm = e.target.closest('[data-plmenu]'); if (plm) { e.stopPropagation(); const p = S.playlists.find(x => x.id === plm.dataset.plmenu);
     menu('<b>' + esc(p.name) + '</b>', [{ic: IC.edit, t: 'Đổi tên', fn: () => { const n = (prompt('Tên mới:', p.name) || '').trim(); if (n) { p.name = n.slice(0, 60); save(); render(); } }},
       {ic: IC.trash, t: 'Xoá playlist', red: true, fn: () => { if (confirm('Xoá playlist "' + p.name + '"? (Không xoá nhạc trên Drive)')) { S.playlists = S.playlists.filter(x => x !== p); openPl = null; save(); render(); } }}]); return; }
+  const sb = e.target.closest('[data-scope]'); if (sb) { S.scope = sb.dataset.scope; save(); openPl = null; render(); renderScopePick(); if (sb.closest('#scopePick')) toast('Đang nghe: ' + (sb.querySelector('.meta div').textContent)); window.scrollTo(0, 0); return; }
   const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; openPl = null; $('q').value = ''; render(); window.scrollTo(0, 0); return; }
   const pl = e.target.closest('[data-pl]'); if (pl) { openPl = pl.dataset.pl; render(); window.scrollTo(0, 0); return; }
   const row = e.target.closest('.row[data-id]');
@@ -626,7 +666,7 @@ document.addEventListener('click', e => {
     playList(lastVisible.length ? lastVisible : [id], id); return; }
   const id = e.target.closest('[id]') && e.target.closest('[id]').id;
   if (id === 'goSet') openSettings();
-  else if (id === 'shufAll') { S.shuffle = true; save(); const ids = LIB.tracks.map(t => t.id); playList(ids, ids[Math.floor(Math.random() * ids.length)]); }
+  else if (id === 'shufAll') { S.shuffle = true; save(); const ids = lastVisible; playList(ids, ids[Math.floor(Math.random() * ids.length)]); }
   else if (id === 'plBack') { openPl = null; render(); }
   else if (id === 'plNew') { if (newPl()) render(); }
   else if (id === 'plPlay' || id === 'plShuf') { if (id === 'plShuf') S.shuffle = true; else S.shuffle = false; save(); const ids = lastVisible; playList(ids, id === 'plShuf' ? ids[Math.floor(Math.random() * ids.length)] : ids[0]); }
@@ -647,12 +687,12 @@ $('pDl').onclick = () => { if (!cur) return; if (DL.has(cur.id)) { if (confirm('
 $('pMore').onclick = () => cur && trackMenu(cur.id);
 $('btnRefresh').onclick = () => refreshLibrary(false);
 /* cài đặt */
-function openSettings(){ renderFolders(); $('apiKey').value = S.key; $('keyCard').classList.toggle('hide', !!BUILTIN_KEY && !S.key); updateStore(); $('settings').classList.add('on'); }
+function openSettings(){ renderFolders(); renderScopePick(); $('apiKey').value = S.key; $('keyCard').classList.toggle('hide', !!BUILTIN_KEY && !S.key); updateStore(); $('settings').classList.add('on'); }
 $('btnSettings').onclick = openSettings;
 $('setClose').onclick = () => $('settings').classList.remove('on');
 function renderFolders(){
   $('folderList').innerHTML = S.folders.map((f, i) => '<div class="frow"><span style="color:var(--accent2)">' + IC.folder + '</span><div class="meta"><div>' + esc(f.name || 'Thư mục') + '</div><div class="s">'
-    + ((LIB.folders.filter(x => x.id === f.id)[0] || {}).count != null ? LIB.tracks.filter(t => t.folder === f.id).length + ' bài ở thư mục gốc' : 'chưa đọc') + '</div></div><button class="iconbtn" data-rmf="' + i + '" aria-label="Bỏ thư mục">' + IC.trash + '</button></div>').join('');
+    + (LIB.folders.some(x => x.id === f.id) ? songCount(f.id) + ' bài (gồm cả thư mục con)' : 'chưa đọc') + '</div></div><button class="iconbtn" data-rmf="' + i + '" aria-label="Bỏ thư mục">' + IC.trash + '</button></div>').join('');
 }
 $('folderList').onclick = e => { const b = e.target.closest('[data-rmf]'); if (!b) return; const f = S.folders[+b.dataset.rmf];
   if (!confirm('Bỏ thư mục "' + (f.name || '') + '" khỏi app? (Không xoá gì trên Drive)')) return;
@@ -679,7 +719,8 @@ if (S.last && byId.has(S.last.id)) {           // mở lại đúng bài đang n
   srcFor(cur.id).then(u => { au.src = u; au.addEventListener('loadedmetadata', function once(){ au.removeEventListener('loadedmetadata', once); if (S.last.t) au.currentTime = S.last.t; }); }).catch(() => {});
   updateNow(); mediaMeta(); render();
 }
-if (S.folders.length && navigator.onLine && Date.now() - (LIB.at || 0) > 6 * 3600e3) refreshLibrary(true);   // tự làm mới mỗi 6 giờ
+const oldLib = LIB.folders.length && !('parent' in LIB.folders[0]);   // thư viện lưu từ bản 2026.11.28.1 (chưa có thư mục cha)
+if (S.folders.length && navigator.onLine && (oldLib || Date.now() - (LIB.at || 0) > 6 * 3600e3)) refreshLibrary(true);   // tự làm mới mỗi 6 giờ
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
