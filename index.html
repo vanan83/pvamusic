@@ -123,6 +123,13 @@ input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:v
 .frow .meta{flex:1;min-width:0}.frow .s{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 footer{color:var(--muted);font-size:12.5px;text-align:center;margin:22px 0 4px;line-height:1.7}
 #toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 88px);transform:translateX(-50%);background:#081428f0;color:#fff;padding:10px 16px;border-radius:12px;z-index:80;max-width:90vw;font-size:14px;display:none;text-align:center}
+.upfile{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff10;font-size:14px}
+.upfile .meta{flex:1;min-width:0}.upfile .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upfile .s{color:var(--muted);font-size:12.5px}.upfile .s.ok{color:#3ddc97}.upfile .s.err{color:var(--danger)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.chips button{padding:9px 14px;border-radius:999px;background:var(--panel2);display:inline-flex;gap:6px;align-items:center;font-size:14.5px}
+.chips button svg{width:16px;height:16px}.chips button.on{background:var(--accent);color:#fff;font-weight:600}
+.pickbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:16px;border:2px dashed #6cc3ff66;border-radius:14px;color:var(--accent2);font-weight:600;margin:6px 0}
 .hide{display:none!important}
 </style>
 </head>
@@ -131,6 +138,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:22px 0 4px;l
   <header>
     <span class="logo"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
     <h1>PVA MUSIC</h1>
+    <button class="iconbtn hide" id="btnUpload" aria-label="Gửi nhạc"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg></button>
     <button class="iconbtn" id="btnRefresh" aria-label="Làm mới thư viện"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
     <button class="iconbtn" id="btnSettings" aria-label="Cài đặt"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </header>
@@ -195,6 +203,21 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:22px 0 4px;l
     <div class="card" id="keyCard"><h3>Khoá Google API (quản trị)</h3>
       <p>Chỉ cần khi chưa cài sẵn trong app. Khoá Drive API, giới hạn theo trang web.</p>
       <input class="field" id="apiKey" placeholder="AIza…" autocomplete="off"><button class="pill ghost" id="keySave">Lưu khoá</button></div>
+  </div>
+</section>
+
+<section class="sheet" id="upload" aria-label="Gửi nhạc">
+  <div class="top"><button class="iconbtn" id="upClose" aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><b>Gửi nhạc lên Drive</b><span style="width:40px"></span></div>
+  <div class="wrap">
+    <div class="card"><h3>1. Chọn bài nhạc</h3>
+      <label class="pickbtn"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Chọn tệp nhạc (mp3, m4a…)
+        <input type="file" id="upInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden></label>
+      <p id="upHint">Trên iPhone: chọn trong ứng dụng Tệp. Tối đa 30 MB mỗi bài.</p>
+      <div id="upFiles"></div></div>
+    <div class="card"><h3>2. Gửi vào thư mục</h3><div class="chips" id="upFolders"></div></div>
+    <div class="card"><h3>3. Mã gửi nhạc</h3>
+      <input class="field" id="upCode" type="password" inputmode="numeric" placeholder="Nhập mã do chủ thư mục cung cấp" autocomplete="off">
+      <button class="pill" id="upSend" style="width:100%;justify-content:center;padding:13px;margin-top:6px"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>Gửi nhạc</button></div>
   </div>
 </section>
 
@@ -273,7 +296,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin:22px 0 4px;l
 </script>
 <script>
 'use strict';
-const APP_VERSION = '2026.11.28.2';
+const APP_VERSION = '2026.11.28.3';
 // Khoá Google Drive API cài sẵn (giới hạn theo trang vanan83.github.io — để công khai được).
 const BUILTIN_KEY = 'AIzaSyCNAwXlmapNaATgzTXJzzj0CH9LROHRuKY';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus|wma|aif|aiff|alac|mp4a)$/i;
@@ -709,6 +732,76 @@ $('fAdd').onclick = async () => {
 $('keySave').onclick = () => { S.key = $('apiKey').value.trim(); save(); toast(S.key ? 'Đã lưu khoá' : 'Đã xoá khoá riêng'); };
 $('dlAllFav').onclick = () => { S.favs.forEach(x => { if (byId.has(x) && !DL.has(x)) dlQueue.push(x); }); toast(dlQueue.length ? 'Đang tải ' + dlQueue.length + ' bài…' : 'Không có bài Yêu thích nào cần tải'); pumpDl(); };
 $('dlClear').onclick = async () => { if (!confirm('Xoá tất cả ' + DL.size + ' bài đã tải trong máy? (Nhạc trên Drive vẫn còn)')) return; await DB.clear(); DL = new Set(); render(); updateStore(); toast('Đã xoá'); };
+
+/* ---------- gửi nhạc (Apps Script chạy bằng tài khoản chủ thư mục) ---------- */
+// URL ứng dụng web Apps Script (Code.gs). Trống thì ẩn nút Gửi nhạc.
+const UPLOAD_URL = '';
+const UP_MAX = 30 * 1048576;
+let upList = [], upFolder = '', upBusy = false;
+function upFolderChoices(){
+  const roots = new Set(S.folders.map(f => f.id)); const ok = new Set(roots); let grew = true;
+  while (grew) { grew = false; for (const f of LIB.folders) if (f.parent && ok.has(f.parent) && !ok.has(f.id)) { ok.add(f.id); grew = true; } }
+  const list = LIB.folders.filter(f => ok.has(f.id));
+  return list.length > 1 ? list.filter(f => !roots.has(f.id) || S.folders.length > 1) : list;   // có thư mục con thì ẩn thư mục gốc
+}
+function openUpload(){
+  const ch = upFolderChoices();
+  if (!ch.some(f => f.id === upFolder)) upFolder = (ch.find(f => f.id === S.scope) || ch[0] || {}).id || '';
+  $('upCode').value = localStorage.getItem('pvam_code') || '';
+  renderUpload(); $('upload').classList.add('on');
+}
+function renderUpload(){
+  const ch = upFolderChoices();
+  $('upFolders').innerHTML = ch.length ? ch.map(f => '<button data-upf="' + f.id + '" class="' + (f.id === upFolder ? 'on' : '') + '">' + IC.folder + esc(f.name) + '</button>').join('')
+    : '<p>Chưa đọc được thư mục — bấm ⟳ trên màn hình chính trước.</p>';
+  $('upFiles').innerHTML = upList.map((u, i) => '<div class="upfile"><span style="color:var(--accent2)">' + IC.note + '</span><div class="meta"><div class="t">' + esc(u.file.name)
+    + '</div><div class="s ' + (u.st || '') + '">' + esc(u.msg || mb(u.file.size)) + '</div></div>' + (upBusy || u.st === 'ok' ? '' : '<button class="iconbtn" data-upx="' + i + '" aria-label="Bỏ">' + IC.trash + '</button>') + '</div>').join('');
+  const left = upList.filter(u => u.st !== 'ok').length;
+  $('upSend').lastChild.textContent = left ? 'Gửi ' + left + ' bài' : 'Gửi nhạc';
+}
+function readB64(file){ return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(file); }); }
+function postUp(body, onProg){
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest(); x.open('POST', UPLOAD_URL);
+    x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');   // tránh preflight CORS với Apps Script
+    x.upload.onprogress = e => { if (e.lengthComputable && onProg) onProg(e.loaded / e.total); };
+    x.onload = () => { try { ok(JSON.parse(x.responseText)); } catch(e) { no(new Error('Máy chủ trả lời không hợp lệ (' + x.status + ')')); } };
+    x.onerror = () => no(new Error('Mất kết nối'));
+    x.timeout = 300000; x.ontimeout = () => no(new Error('Quá thời gian chờ'));
+    x.send(JSON.stringify(body));
+  });
+}
+async function sendUploads(){
+  const code = $('upCode').value.trim();
+  const todo = upList.filter(u => u.st !== 'ok');
+  if (!todo.length) { toast('Chọn bài nhạc trước nhé'); return; }
+  if (!upFolder) { toast('Chọn thư mục để gửi vào'); return; }
+  if (!code) { toast('Nhập mã gửi nhạc'); $('upCode').focus(); return; }
+  upBusy = true; const stop = pvaBusy(); let okN = 0;
+  try {
+    for (const u of todo) {
+      if (u.file.size > UP_MAX) { u.st = 'err'; u.msg = 'Lớn hơn 30 MB — không gửi được'; renderUpload(); continue; }
+      u.st = ''; u.msg = 'Đang đọc tệp…'; renderUpload();
+      try {
+        const data = await readB64(u.file);
+        const r = await postUp({code, folderId: upFolder, name: u.file.name, mime: u.file.type, data},
+          p => { u.msg = p < 1 ? 'Đang gửi ' + Math.round(p * 100) + '%' : 'Đang lưu vào Drive…'; renderUpload(); });
+        if (r.ok) { u.st = 'ok'; u.msg = 'Đã gửi vào ' + (r.folder || 'Drive') + ' ✓'; okN++; localStorage.setItem('pvam_code', code); }
+        else { u.st = 'err'; u.msg = r.loi || 'Không gửi được';
+          if (r.saiMa) { localStorage.removeItem('pvam_code'); renderUpload(); toast(u.msg); break; } }
+      } catch(e) { u.st = 'err'; u.msg = e.message; }
+      renderUpload();
+    }
+  } finally { upBusy = false; stop(); renderUpload(); }
+  if (okN) { toast('Đã gửi ' + okN + ' bài. Đang cập nhật thư viện…'); refreshLibrary(true); }
+}
+$('btnUpload').onclick = openUpload;
+$('upClose').onclick = () => { $('upload').classList.remove('on'); if (!upBusy) upList = upList.filter(u => u.st !== 'ok'); };
+$('upInput').onchange = () => { for (const f of $('upInput').files) upList.push({file: f}); $('upInput').value = ''; renderUpload(); };
+$('upFolders').onclick = e => { const b = e.target.closest('[data-upf]'); if (b && !upBusy) { upFolder = b.dataset.upf; renderUpload(); } };
+$('upFiles').onclick = e => { const b = e.target.closest('[data-upx]'); if (b && !upBusy) { upList.splice(+b.dataset.upx, 1); renderUpload(); } };
+$('upSend').onclick = () => { if (!upBusy) sendUploads(); };
+$('btnUpload').classList.toggle('hide', !UPLOAD_URL);
 
 /* ---------- khởi động ---------- */
 $('ver').textContent = APP_VERSION;

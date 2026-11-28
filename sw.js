@@ -1,7 +1,7 @@
 // PVA Music — service worker: cho app mở được khi không có mạng.
 // Trang chính: mạng trước (luôn lấy bản mới), mất mạng thì dùng bản lưu.
 // KHÔNG chặn googleapis.com: nhạc phát trực tiếp từ Drive, bài đã tải nằm trong IndexedDB.
-const CACHE = 'pvamusic-v2026.11.28.2';
+const CACHE = 'pvamusic-v2026.11.28.3';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
